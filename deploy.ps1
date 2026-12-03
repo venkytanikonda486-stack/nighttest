@@ -166,3 +166,75 @@ foreach ($report in $reports) {
 Write-Host "========================================="
 Write-Host "PBIP deployment completed successfully."
 Write-Host "========================================="
+# -------------------------------------------------------
+# Deploy Semantic Model
+# -------------------------------------------------------
+
+$semanticModelPath = Join-Path $PSScriptRoot "Newtest file.SemanticModel"
+
+if (-not (Test-Path -LiteralPath $semanticModelPath)) {
+    throw "Semantic Model folder not found: $semanticModelPath"
+}
+
+Write-Host "========================================="
+Write-Host "Deploying Semantic Model:"
+Write-Host "Newtest file.SemanticModel"
+Write-Host "========================================="
+
+$semanticModelResult = Import-FabricItem `
+    -workspaceId $WorkspaceId `
+    -path $semanticModelPath
+
+if (-not $semanticModelResult) {
+    throw "Semantic Model deployment did not return an item."
+}
+
+$semanticModelId = $semanticModelResult.id
+
+if ([string]::IsNullOrWhiteSpace($semanticModelId)) {
+    throw "Unable to determine deployed Semantic Model ID."
+}
+
+Write-Host "Semantic Model deployment successful."
+Write-Host "Semantic Model ID: $semanticModelId"
+
+
+# -------------------------------------------------------
+# Deploy Report and bind it to Semantic Model
+# -------------------------------------------------------
+
+$reportPath = Join-Path $PSScriptRoot "Newtest file.Report"
+
+if (-not (Test-Path -LiteralPath $reportPath)) {
+    throw "Report folder not found: $reportPath"
+}
+
+Write-Host "========================================="
+Write-Host "Deploying Report:"
+Write-Host "Newtest file.Report"
+Write-Host "========================================="
+
+$reportProperties = @{
+    semanticModelId = $semanticModelId
+}
+
+$reportResult = Import-FabricItem `
+    -workspaceId $WorkspaceId `
+    -path $reportPath `
+    -itemProperties $reportProperties
+
+if (-not $reportResult) {
+    throw "Report deployment did not return an item."
+}
+
+Write-Host "Report deployment successful."
+Write-Host "Report ID: $($reportResult.id)"
+
+
+# -------------------------------------------------------
+# Completed
+# -------------------------------------------------------
+
+Write-Host "========================================="
+Write-Host "PBIP deployment completed successfully."
+Write-Host "========================================="
