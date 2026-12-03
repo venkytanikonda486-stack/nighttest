@@ -114,58 +114,6 @@ Write-Host "Name: $($workspace.displayName)"
 Write-Host "ID:   $($workspace.id)"
 
 # -------------------------------------------------------
-# Deploy Semantic Model
-# -------------------------------------------------------
-
-$semanticModels = Get-ChildItem `
-    -Path $PSScriptRoot `
-    -Directory `
-    -Filter "*.SemanticModel"
-
-if (-not $semanticModels) {
-    throw "No .SemanticModel folder was found in the repository."
-}
-
-foreach ($semanticModel in $semanticModels) {
-
-    Write-Host "========================================="
-    Write-Host "Deploying Semantic Model:"
-    Write-Host $semanticModel.Name
-    Write-Host "========================================="
-
-    Import-FabricItem `
-        -workspaceId $WorkspaceId `
-        -path $semanticModel.FullName
-}
-
-# -------------------------------------------------------
-# Deploy Report
-# -------------------------------------------------------
-
-$reports = Get-ChildItem `
-    -Path $PSScriptRoot `
-    -Directory `
-    -Filter "*.Report"
-
-if (-not $reports) {
-    throw "No .Report folder was found in the repository."
-}
-
-foreach ($report in $reports) {
-
-    Write-Host "========================================="
-    Write-Host "Deploying Report:"
-    Write-Host $report.Name
-    Write-Host "========================================="
-
-    Import-FabricItem `
-        -workspaceId $WorkspaceId `
-        -path $report.FullName
-}
-
-Write-Host "========================================="
-Write-Host "PBIP deployment completed successfully."
-Write-Host "========================================="
 # -------------------------------------------------------
 # Deploy Semantic Model
 # -------------------------------------------------------
@@ -238,3 +186,31 @@ Write-Host "Report ID: $($reportResult.id)"
 Write-Host "========================================="
 Write-Host "PBIP deployment completed successfully."
 Write-Host "========================================="
+# Deploy Report
+# -------------------------------------------------------
+
+$reports = Get-ChildItem `
+    -Path $PSScriptRoot `
+    -Directory `
+    -Filter "*.Report"
+
+if (-not $reports) {
+    throw "No .Report folder was found in the repository."
+}
+
+foreach ($report in $reports) {
+
+    Write-Host "========================================="
+    Write-Host "Deploying Report:"
+    Write-Host $report.Name
+    Write-Host "========================================="
+
+    Import-FabricItem `
+        -workspaceId $WorkspaceId `
+        -path $report.FullName
+}
+
+Write-Host "========================================="
+Write-Host "PBIP deployment completed successfully."
+Write-Host "========================================="
+
