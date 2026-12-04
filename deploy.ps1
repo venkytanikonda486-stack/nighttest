@@ -18,15 +18,19 @@ Write-Host "========================================="
 Write-Host "PBIP Deployment to Microsoft Fabric"
 Write-Host "========================================="
 
-# Validate Workspace ID is provided
+# -------------------------------------------------------
+# Validate Workspace ID
+# -------------------------------------------------------
+
 if ([string]::IsNullOrWhiteSpace($WorkspaceId)) {
     throw "WorkspaceId cannot be empty."
 }
 
 Write-Host "Target Workspace ID: $WorkspaceId"
 
+
 # -------------------------------------------------------
-# Download FabricPS-PBIP PowerShell module
+# Create module directory
 # -------------------------------------------------------
 
 $moduleFolder = Join-Path $PSScriptRoot "modules"
@@ -35,6 +39,11 @@ New-Item `
     -ItemType Directory `
     -Path $moduleFolder `
     -Force | Out-Null
+
+
+# -------------------------------------------------------
+# Download FabricPS-PBIP module
+# -------------------------------------------------------
 
 $baseUrl = "https://raw.githubusercontent.com/microsoft/Analysis-Services/master/pbidevmode/fabricps-pbip"
 
@@ -55,8 +64,9 @@ foreach ($file in $moduleFiles) {
         -OutFile $destination
 }
 
+
 # -------------------------------------------------------
-# Load Fabric PBIP module
+# Import Fabric module
 # -------------------------------------------------------
 
 Import-Module `
@@ -65,8 +75,9 @@ Import-Module `
 
 Write-Host "Fabric PBIP module loaded."
 
+
 # -------------------------------------------------------
-# Service Principal authentication
+# Prepare Service Principal credential
 # -------------------------------------------------------
 
 $secureSecret = ConvertTo-SecureString `
@@ -80,6 +91,11 @@ $credential = New-Object `
         $secureSecret
     )
 
+
+# -------------------------------------------------------
+# Authenticate Service Principal
+# -------------------------------------------------------
+
 Write-Host "Authenticating service principal..."
 
 Connect-AzAccount `
@@ -90,10 +106,15 @@ Connect-AzAccount `
 
 Write-Host "Service principal authenticated."
 
-# Initialize Fabric authentication using current Az context
+
+# -------------------------------------------------------
+# Initialize Fabric Authentication
+# -------------------------------------------------------
+
 Set-FabricAuthToken
 
 Write-Host "Connected to Microsoft Fabric."
+
 
 # -------------------------------------------------------
 # Verify target workspace
@@ -113,17 +134,45 @@ Write-Host "Workspace found:"
 Write-Host "Name: $($workspace.displayName)"
 Write-Host "ID:   $($workspace.id)"
 
+
 # -------------------------------------------------------
+# Set PBIP project paths
+# -------------------------------------------------------
+
+$semanticModelPath = Join-Path `
+    $PSScriptRoot `
+    "Newtest file.SemanticModel"
+
+$reportPath = Join-Path `
+    $PSScriptRoot `
+    "Newtest file.Report"
+
+
+# -------------------------------------------------------
+# Verify Semantic Model folder
+# -------------------------------------------------------
+
+if (-not (Test-Path -LiteralPath $semanticModelPath)) {
+
+    throw "Semantic Model folder was not found: $semanticModelPath"
+}
+
+
+# -------------------------------------------------------
+# Verify Report folder
+# -------------------------------------------------------
+
+if (-not (Test-Path -LiteralPath $reportPath)) {
+
+    throw "Report folder was not found: $reportPath"
+}
+
+
 # -------------------------------------------------------
 # Deploy Semantic Model
 # -------------------------------------------------------
 
-$semanticModelPath = Join-Path $PSScriptRoot "Newtest file.SemanticModel"
-
-if (-not (Test-Path -LiteralPath $semanticModelPath)) {
-    throw "Semantic Model folder not found: $semanticModelPath"
-}
-
+Write-Host ""
 Write-Host "========================================="
 Write-Host "Deploying Semantic Model:"
 Write-Host "Newtest file.SemanticModel"
@@ -133,84 +182,93 @@ $semanticModelResult = Import-FabricItem `
     -workspaceId $WorkspaceId `
     -path $semanticModelPath
 
+
+# -------------------------------------------------------
+# Validate Semantic Model deployment
+# -------------------------------------------------------
+
 if (-not $semanticModelResult) {
+
     throw "Semantic Model deployment did not return an item."
 }
 
 $semanticModelId = $semanticModelResult.id
 
 if ([string]::IsNullOrWhiteSpace($semanticModelId)) {
+
     throw "Unable to determine deployed Semantic Model ID."
 }
 
+Write-Host ""
 Write-Host "Semantic Model deployment successful."
 Write-Host "Semantic Model ID: $semanticModelId"
 
 
 # -------------------------------------------------------
-# Deploy Report and bind it to Semantic Model
+# Configure Report Semantic Model binding
 # -------------------------------------------------------
-
-$reportPath = Join-Path $PSScriptRoot "Newtest file.Report"
-
-if (-not (Test-Path -LiteralPath $reportPath)) {
-    throw "Report folder not found: $reportPath"
-}
-
-Write-Host "========================================="
-Write-Host "Deploying Report:"
-Write-Host "Newtest file.Report"
-Write-Host "========================================="
 
 $reportProperties = @{
     semanticModelId = $semanticModelId
 }
+
+
+# -------------------------------------------------------
+# Deploy Report
+# -------------------------------------------------------
+
+Write-Host ""
+Write-Host "========================================="
+Write-Host "Deploying Report:"
+Write-Host "Newtest file.Report"
+Write-Host "========================================="
 
 $reportResult = Import-FabricItem `
     -workspaceId $WorkspaceId `
     -path $reportPath `
     -itemProperties $reportProperties
 
+
+# -------------------------------------------------------
+# Validate Report deployment
+# -------------------------------------------------------
+
 if (-not $reportResult) {
+
     throw "Report deployment did not return an item."
 }
 
+$reportId = $reportResult.id
+
+if ([string]::IsNullOrWhiteSpace($reportId)) {
+
+    throw "Unable to determine deployed Report ID."
+}
+
+Write-Host ""
 Write-Host "Report deployment successful."
-Write-Host "Report ID: $($reportResult.id)"
+Write-Host "Report ID: $reportId"
 
 
 # -------------------------------------------------------
-# Completed
+# Deploymentent Summary
 # -------------------------------------------------------
 
+Write-Host ""
 Write-Host "========================================="
 Write-Host "PBIP deployment completed successfully."
 Write-Host "========================================="
-# Deploy Report
-# -------------------------------------------------------
+Write-Host "Workspace:"
+Write-Host $workspace.displayName
 
-$reports = Get-ChildItem `
-    -Path $PSScriptRoot `
-    -Directory `
-    -Filter "*.Report"
+Write-Host ""
+Write-Host "Semantic Model:"
+Write-Host "Name: Newtest file"
+Write-Host "ID:   $semanticModelId"
 
-if (-not $reports) {
-    throw "No .Report folder was found in the repository."
-}
-
-foreach ($report in $reports) {
-
-    Write-Host "========================================="
-    Write-Host "Deploying Report:"
-    Write-Host $report.Name
-    Write-Host "========================================="
-
-    Import-FabricItem `
-        -workspaceId $WorkspaceId `
-        -path $report.FullName
-}
+Write-Host ""
+Write-Host "Report:"
+Write-Host "Name: Newtest file"
+Write-Host "ID:   $reportId"
 
 Write-Host "========================================="
-Write-Host "PBIP deployment completed successfully."
-Write-Host "========================================="
-
