@@ -10,25 +10,31 @@ jobs:
 
     steps:
 
-      # ================================================
+      # ==================================================
       # Step 1 - Checkout repository
-      # ================================================
+      # ==================================================
       - name: Checkout repository
         uses: actions/checkout@v5
 
 
-      # ================================================
-      # Step 2 - Validate GitHub secrets
-      # ================================================
-      - name: Validate GitHub secrets
+      # ==================================================
+      # Step 2 - Validate GitHub configuration
+      # ==================================================
+      - name: Validate deployment configuration
         shell: pwsh
+
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
 
+          FABRIC_CONNECTION_ID: ${{ vars.FABRIC_CONNECTION_ID }}
+          DATA_SOURCE_PATH: ${{ vars.DATA_SOURCE_PATH }}
+
         run: |
           $ErrorActionPreference = "Stop"
+
+          Write-Host "Validating deployment configuration..."
 
           if ([string]::IsNullOrWhiteSpace($env:AZURE_TENANT_ID)) {
               throw "AZURE_TENANT_ID is missing or empty."
@@ -42,14 +48,27 @@ jobs:
               throw "AZURE_CLIENT_SECRET is missing or empty."
           }
 
+          if ([string]::IsNullOrWhiteSpace($env:FABRIC_CONNECTION_ID)) {
+              throw "FABRIC_CONNECTION_ID is missing or empty."
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:DATA_SOURCE_PATH)) {
+              throw "DATA_SOURCE_PATH is missing or empty."
+          }
+
           Write-Host "AZURE_TENANT_ID is available."
           Write-Host "AZURE_CLIENT_ID is available."
           Write-Host "AZURE_CLIENT_SECRET is available."
+          Write-Host "FABRIC_CONNECTION_ID is available."
+          Write-Host "DATA_SOURCE_PATH is available."
+
+          Write-Host ""
+          Write-Host "Deployment configuration validation successful."
 
 
-      # ================================================
-      # Step 3 - Install Azure PowerShell module
-      # ================================================
+      # ==================================================
+      # Step 3 - Install Azure PowerShell
+      # ==================================================
       - name: Install Az.Accounts
         shell: pwsh
 
@@ -66,52 +85,70 @@ jobs:
           Write-Host "Az.Accounts installed successfully."
 
 
-      # ================================================
-      # Step 4 - Verify PBIP files
-      # ================================================
-      - name: Verify PBIP project
+      # ==================================================
+      # Step 4 - Verify deployment script
+      # ==================================================
+      - name: Verify deploy.ps1
         shell: pwsh
 
         run: |
           $ErrorActionPreference = "Stop"
 
-          Write-Host "Repository path:"
-          Write-Host $env:GITHUB_WORKSPACE
-
-          Write-Host ""
-          Write-Host "Checking deploy.ps1..."
-
           if (-not (Test-Path -LiteralPath "./deploy.ps1")) {
-              throw "deploy.ps1 was not found in repository root."
+              throw "deploy.ps1 was not found in the repository root."
           }
 
-          Write-Host "deploy.ps1 found."
+          Write-Host "deploy.ps1 found successfully."
 
-          Write-Host ""
-          Write-Host "Checking Semantic Model..."
 
-          if (-not (Test-Path -LiteralPath "./Newtest file.SemanticModel")) {
-              throw "Newtest file.SemanticModel folder was not found."
+      # ==================================================
+      # Step 5 - Discover PBIP projects
+      # ==================================================
+      - name: Verify PBIP projects
+        shell: pwsh
+
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          Write-Host "Searching for PBIP Semantic Models..."
+
+          $semanticModels = @(
+              Get-ChildItem `
+                -Path "." `
+                -Directory `
+                -Filter "*.SemanticModel"
+          )
+
+          if ($semanticModels.Count -eq 0) {
+              throw "No .SemanticModel folders were found."
           }
 
-          Write-Host "Newtest file.SemanticModel found."
-
           Write-Host ""
-          Write-Host "Checking Report..."
+          Write-Host "Semantic Models found: $($semanticModels.Count)"
 
-          if (-not (Test-Path -LiteralPath "./Newtest file.Report")) {
-              throw "Newtest file.Report folder was not found."
+          foreach ($model in $semanticModels) {
+
+              Write-Host "-----------------------------------------"
+              Write-Host "Semantic Model: $($model.Name)"
+
+              $projectName = $model.Name -replace '\.SemanticModel$', ''
+              $reportFolder = "$projectName.Report"
+
+              if (Test-Path -LiteralPath $reportFolder) {
+                  Write-Host "Matching Report: $reportFolder"
+              }
+              else {
+                  Write-Warning "Matching Report not found: $reportFolder"
+              }
           }
 
-          Write-Host "Newtest file.Report found."
-
           Write-Host ""
-          Write-Host "PBIP repository validation completed successfully."
+          Write-Host "PBIP project verification completed."
 
 
-      # ================================================
-      # Step 5 - Deploy PBIP to Fabric
-      # ================================================
+      # ==================================================
+      # Step 6 - Deploy PBIP and bind OData connection
+      # ==================================================
       - name: Deploy PBIP to Fabric
         shell: pwsh
 
@@ -120,20 +157,33 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
 
+          FABRIC_CONNECTION_ID: ${{ vars.FABRIC_CONNECTION_ID }}
+          DATA_SOURCE_PATH: ${{ vars.DATA_SOURCE_PATH }}
+
         run: |
           $ErrorActionPreference = "Stop"
 
+          Write-Host ""
           Write-Host "========================================="
           Write-Host "Starting PBIP deployment..."
           Write-Host "========================================="
+
+          Write-Host "Workspace ID: 2d38becc-024a-4563-8f3c-34a31983b67e"
+          Write-Host "Data Source Type: OData"
+          Write-Host "Connectivity Type: ShareableCloud"
+          Write-Host "Data Source Path: $env:DATA_SOURCE_PATH"
 
           ./deploy.ps1 `
             -TenantId "$env:AZURE_TENANT_ID" `
             -ClientId "$env:AZURE_CLIENT_ID" `
             -ClientSecret "$env:AZURE_CLIENT_SECRET" `
-            -WorkspaceId "2d38becc-024a-4563-8f3c-34a31983b67e"
+            -WorkspaceId "2d38becc-024a-4563-8f3c-34a31983b67e" `
+            -ConnectionId "$env:FABRIC_CONNECTION_ID" `
+            -DataSourceType "OData" `
+            -DataSourcePath "$env:DATA_SOURCE_PATH" `
+            -ConnectivityType "ShareableCloud"
 
           Write-Host ""
-          Write-Host "========================================="
+          Write-Host "=============================================="
           Write-Host "GitHub Actions deployment completed."
           Write-Host "========================================="
