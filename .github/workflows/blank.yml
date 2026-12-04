@@ -29,7 +29,7 @@ jobs:
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
 
           FABRIC_CONNECTION_ID: ${{ secrets.FABRIC_CONNECTION_ID }} }}
-          DATA_SOURCE_PATH: ${{ vars.DATA_SOURCE_PATH }}
+          DATA_SOURCE_PATH: ${{ secrets.DATA_SOURCE_PATH }}
 
         run: |
           $ErrorActionPreference = "Stop"
