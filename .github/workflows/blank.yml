@@ -28,7 +28,7 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
 
-          FABRIC_CONNECTION_ID: ${{ vars.FABRIC_CONNECTION_ID }}
+          FABRIC_CONNECTION_ID: ${{ secrets.FABRIC_CONNECTION_ID }} }}
           DATA_SOURCE_PATH: ${{ vars.DATA_SOURCE_PATH }}
 
         run: |
